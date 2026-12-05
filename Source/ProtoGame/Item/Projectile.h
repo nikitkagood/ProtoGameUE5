@@ -9,6 +9,7 @@
 class USphereComponent;
 class UProjectileMovementComponent;
 
+//deprecated
 UCLASS(Blueprintable, BlueprintType, DefaultToInstanced, meta=(BlueprintSpawnableComponent), ClassGroup=Actor)
 class AProjectile : public AActor
 {

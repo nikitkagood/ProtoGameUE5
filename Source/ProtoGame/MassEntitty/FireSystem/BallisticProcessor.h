@@ -10,6 +10,7 @@
 
 #include "BallisticProcessor.generated.h" 
 
+
 UCLASS(BlueprintType, ClassGroup = MassEntity)
 class PROTOGAME_API UBallisticProcessor : public UMassProcessor
 {
@@ -41,5 +42,7 @@ private:
     FNDCAccessContextInst* AccessContext;
 
     float DeltaTime = 0;
+
+    int32 testWriteCount = 0;
 };
 

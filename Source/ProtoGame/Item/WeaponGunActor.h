@@ -38,7 +38,7 @@ protected:
 	//It's a temporary solution
 	virtual bool SpawnProjectile(TSubclassOf<AProjectile> projectile_class, const FTransform& transform);
 
-	virtual void SpawnMassProjectile(TSubclassOf<AProjectile> projectile_class, const FTransform& transform);
+	virtual void SpawnMassProjectile(const FTransform& transform);
 
 	const FWeaponGunActorInfo& GetWeaponGunActorInfo();
 

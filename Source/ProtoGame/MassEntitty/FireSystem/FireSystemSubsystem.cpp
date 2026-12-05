@@ -1,4 +1,5 @@
 ﻿#include "FireSystemSubsystem.h"
+#include "FireSystemFragments.h"
 
 #include "MassEntitySubsystem.h"
 #include "MassCommandBuffer.h"
@@ -13,24 +14,20 @@ void UFireSystemSubsystem::SpawnEntity(const FTransform& transform) const
 {
     FTransformFragment TransformFragment = transform;
 
-    const int32 MUZZLE_VELOCITY_PLACEHOLDER = 100;
+    const int32 MUZZLE_VELOCITY_PLACEHOLDER = 500;
 
-    FMassVelocityFragment VelocityFragment;
-    VelocityFragment.Value = transform.GetRotation().GetForwardVector() * MUZZLE_VELOCITY_PLACEHOLDER;
+    FBalisticVelocityFragment VelocityFragment = transform.GetRotation().GetForwardVector() * MUZZLE_VELOCITY_PLACEHOLDER;
 
-    //volatile FVector VelocityDbg = transform.GetRotation().GetForwardVector() * MUZZLE_VELOCITY_PLACEHOLDER;
+    auto VisualFragment = FBallisticVisualFragment(true);
 
-    // 3. Задаем начальную скорость полета снаряда
-    //FMassVelocityFragment InitialVelocity;
-    //InitialVelocity.Value = MuzzleVelocity;
-    //CommandBuffer.PushCommand<FMassCommandAddFragmentsTransitional>(BulletEntity, FMassVelocityFragment::StaticStruct(), FInstancedStruct::Make(InitialVelocity));
+    //CommandBuffer.PushCommand<FMassCommandAddFragmentsTransitional>(BulletEntity, FBalisticVelocityFragment::StaticStruct(), FInstancedStruct::Make(InitialVelocity));
 
      //Example:
-    //FMassEntityHandle Entity = EntityManager->ReserveEntity();
     //Context.Defer().PushCommand<FMassCommandBuildEntity>(Entity, FMyFragmentA(42), FMyTag())
 
     FMassEntityHandle Entity = CachedEntityManager->ReserveEntity();
-    CachedEntityManager->Defer().PushCommand<FMassCommandBuildEntity>(Entity, TransformFragment, VelocityFragment);
+
+    CachedEntityManager->Defer().PushCommand<FMassCommandBuildEntity>(Entity, TransformFragment, VelocityFragment, VisualFragment);
 
 }
 

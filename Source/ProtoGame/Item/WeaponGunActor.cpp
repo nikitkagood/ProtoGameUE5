@@ -27,6 +27,8 @@ void AWeaponGunActor::Fire()
 	{
 		auto sk_comp = GetSkeletalMeshComp();
 
+		check(sk_comp)
+
 		auto* weapon_gun = Cast<UWeaponGun>(ItemObject);
 
 		if (!IsValid(weapon_gun))
@@ -38,17 +40,8 @@ void AWeaponGunActor::Fire()
 
 		if (weapon_gun_info.bHasChamber && weapon_gun_info.Chamber != nullptr)
 		{
-			if (weapon_gun_info.Chamber->GetProjectileClass() == nullptr)
-			{
-				checkf(false, TEXT("Projectile isn't assigned, can't fire."));
-				return;
-			}
-
 			//Usually Rotation is simply relative X-forward, but not SocketRotation due to bones may be oriented wrong
-			//SpawnProjectile(weapon_gun_info.Chamber->GetProjectileClass(), { sk_comp->GetComponentRotation(), sk_comp->GetSocketLocation(GetWeaponGunActorInfo().gun_bone_names.MuzzleEnd), {1,1,1} });
-			SpawnMassProjectile(weapon_gun_info.Chamber->GetProjectileClass(), 
-				{ sk_comp->GetComponentRotation(), sk_comp->GetSocketLocation(GetWeaponGunActorInfo().gun_bone_names.MuzzleEnd), {1,1,1} });
-
+			SpawnMassProjectile({ sk_comp->GetComponentRotation(), sk_comp->GetSocketLocation(GetWeaponGunActorInfo().gun_bone_names.MuzzleEnd), {1,1,1} });
 
 			SpawnMuzzleFlash(GetWeaponGunActorInfo().MuzzleFlash, GetWeaponGunActorInfo().MuzzleLight);
 
@@ -58,10 +51,6 @@ void AWeaponGunActor::Fire()
 				UGameplayStatics::PlaySoundAtLocation(this, GetWeaponGunActorInfo().FireSound, sk_comp->GetSocketLocation(GetWeaponGunActorInfo().gun_bone_names.MuzzleEnd) - muzzle_sound_offset);
 			}
 
-			//LoadAmmoIntoChamberFromMag();
-			
-			//animation
-
 			return;
 
 		}
@@ -70,12 +59,17 @@ void AWeaponGunActor::Fire()
 			//mag -> top round is valid
 			if (false)
 			{
+				check(false)
 				return;
 			}
 		}
 
 		//dry fire
 		UGameplayStatics::SpawnSoundAttached(GetWeaponGunActorInfo().DryFireSound, sk_comp, "root", {}, EAttachLocation::SnapToTarget);
+	}
+	else
+	{
+		checkf(false, TEXT("Static mesh fire isn't implemented yet"))
 	}
 	
 }
@@ -140,9 +134,9 @@ bool AWeaponGunActor::SpawnProjectile(TSubclassOf<AProjectile> projectile_class,
 	return GetWorld()->SpawnActor<AProjectile>(projectile_class, transform, ActorSpawnParams) != nullptr;
 }
 
-void AWeaponGunActor::SpawnMassProjectile(TSubclassOf<AProjectile> projectile_class, const FTransform& transform)
+void AWeaponGunActor::SpawnMassProjectile(const FTransform& transform)
 {
-	//check(UFireSystemSubsystem::Get());
+	check(UFireSystemSubsystem::Get());
 
 	UFireSystemSubsystem::Get()->SpawnEntity(transform);
 }

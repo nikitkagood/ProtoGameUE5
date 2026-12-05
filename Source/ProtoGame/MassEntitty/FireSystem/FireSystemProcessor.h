@@ -9,8 +9,22 @@
 #include "MassEntityManager.h"
 #include "MassCommonTypes.h"
 #include "MassExecutionContext.h"
+#include "NiagaraDataChannelFunctionLibrary.h"
+#include "NiagaraDataChannelAccessor.h"
+#include "MassEntitty/FireSystem/FireSystemSubsystem.h"
 
 #include "FireSystemProcessor.generated.h" 
+
+class UNiagaraDataChannel;
+struct FNDCAccessContextInst;
+
+struct FProjectileTypedNDCWriter : public FNDCWriterBase
+{
+    NDCVarWriter(FNiagaraPosition, Position);
+    NDCVarWriter(FVector, Velocity);
+    NDCVarWriter(bool, SpawnEnabled);
+    NDCVarWriter(FLinearColor, Color);
+};
 
 
 UCLASS(BlueprintType, ClassGroup = MassEntity)
@@ -38,6 +52,8 @@ public:
     //    }
     //);
 
+    static void DestroyBallisticEntity(FMassCommandBuffer& CommandBuffer);
+
 protected:
     virtual void InitializeInternal(UObject& obj, const TSharedRef<FMassEntityManager>& EntityManager) override;
 
@@ -45,13 +61,25 @@ protected:
 
     virtual void Execute(FMassEntityManager& EntityManager, FMassExecutionContext& Context) override;
 
-protected:
     bool CheckNetMode(FMassEntityManager& EntityManager);
 
-private:
-    FMassArchetypeHandle BulletArchetype;
+    void WriteToNDC(UWorld* World, UNiagaraDataChannel* ProjectileStateChannel, FMassExecutionContext& Context);
 
-    FMassEntityQuery WeaponQuery;
+    //int32 GetNDC_ID();
+
+    //int32 GetNDC_HighestID();
+
+private:
+    //FMassArchetypeHandle BulletArchetype;
+
+    FNDCAccessContextInst* AccessContext;
+
+    FMassEntityQuery Query;
+
+    FProjectileTypedNDCWriter ProjectileWriter;
+
+
+    //int32 TestWriteCounter = 0;
 
 };
 

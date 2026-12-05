@@ -7,6 +7,7 @@
 
 #include "AmmoBase.generated.h"
 
+//Ammo item
 UCLASS(Blueprintable, BlueprintType, meta=(BlueprintSpawnableComponent), ClassGroup=Item)
 class PROTOGAME_API UAmmoBase : public UItemBase
 {
@@ -23,10 +24,13 @@ public:
 	UFUNCTION(BlueprintCallable)
 	FGameplayTag GetCaliber() const { return ammo_info.Caliber; };
 
-	UFUNCTION(BlueprintCallable)
-	TSubclassOf<AProjectile> GetProjectileClass() const { return ammo_info.projectile_class; };
+	//UFUNCTION(BlueprintCallable)
+	//TSubclassOf<AProjectile> GetProjectileClass() const { return ammo_info.projectile_class; };
 
 	//UAmmoBase* StackGet(int32 amount, UObject* new_outer);
+
+	UFUNCTION(BlueprintCallable)
+	const FAmmoInfo& GetAmmoInfo() const { return ammo_info; };
 
 private:
 	FAmmoInfo ammo_info;

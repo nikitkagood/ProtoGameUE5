@@ -27,17 +27,17 @@ void UBallisticProcessor::InitializeInternal(UObject& obj, const TSharedRef<FMas
 
 void UBallisticProcessor::ConfigureQueries(const TSharedRef<FMassEntityManager>& EntityManager)
 {
-    Super::ConfigureQueries(EntityManager);
-
     //BallisticQuery.AddRequirement<FBallisticEntityFragment>(EMassFragmentAccess::ReadWrite);
     //BallisticQuery.AddSharedRequirement<FBallisticSharedFragment>(EMassFragmentAccess::ReadOnly);
 
     BallisticQuery.AddRequirement<FTransformFragment>(EMassFragmentAccess::ReadWrite);
-    BallisticQuery.AddRequirement<FMassVelocityFragment>(EMassFragmentAccess::ReadWrite);
+    BallisticQuery.AddRequirement<FBalisticVelocityFragment>(EMassFragmentAccess::ReadWrite);
 }
 
 void UBallisticProcessor::Execute(FMassEntityManager& EntityManager, FMassExecutionContext& GlobalContext)
 {
+    constexpr auto AddOnScreenDebugMessage_CODE = 100;
+
     DeltaTime = GlobalContext.GetDeltaTimeSeconds();
 
     auto CommandBuffer = GlobalContext.GetSharedDeferredCommandBuffer().Get();
@@ -51,6 +51,8 @@ void UBallisticProcessor::Execute(FMassEntityManager& EntityManager, FMassExecut
 
     //FCollisionQueryParams TraceParams(SCENE_QUERY_STAT(MassBulletTrace), true);
 
+    FMassExecutionContext* CachedLocalContext = nullptr;
+
     //Note that Context is different for each Query
     BallisticQuery.ForEachEntityChunk(GlobalContext, [this, World, &CommandBuffer](FMassExecutionContext& ChunkContext)
         {
@@ -63,21 +65,28 @@ void UBallisticProcessor::Execute(FMassEntityManager& EntityManager, FMassExecut
 
             TArrayView<FTransformFragment> TransformList = ChunkContext.GetMutableFragmentView<FTransformFragment>();
 
-            TArrayView<FMassVelocityFragment> VelocityList = ChunkContext.GetMutableFragmentView<FMassVelocityFragment>();
+            TArrayView<FBalisticVelocityFragment> VelocityList = ChunkContext.GetMutableFragmentView<FBalisticVelocityFragment>();
 
             for (int32 i = 0; i < NumEntities; ++i)
             {
                 auto Entity = ChunkContext.GetEntity(i);
 
                 FTransform& Transform = TransformList[i].GetMutableTransform();
-                FVector& Velocity = VelocityList[i].Value;
-
-                CalculateAirDrag(Velocity);
+                FVector& Velocity = VelocityList[i].Velocity;
 
                 FVector OldLocation = Transform.GetLocation();
                 FVector NewLocation = OldLocation + (Velocity * DeltaTime);
+                //NewLocation.Z -= 0.2 * DeltaTime;
+
+                //CalculateAirDrag(Velocity);
+
+                Velocity -= Velocity * 0.9 * DeltaTime; //TODO
 
                 Transform.SetLocation(NewLocation);
+
+                volatile FVector dbg_velocity = VelocityList[i].Velocity;
+
+                GEngine->AddOnScreenDebugMessage(AddOnScreenDebugMessage_CODE, 2.0f, FColor::Yellow, FString::Printf(TEXT("Velocity: %s NewLocation: %s"), *Velocity.ToString(), *NewLocation.ToString()));
 
                 FHitResult HitResult;
                 FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(BulletTrace), true);
@@ -85,22 +94,27 @@ void UBallisticProcessor::Execute(FMassEntityManager& EntityManager, FMassExecut
                 //TODO: different shape traces, async trace or GPU compute
                 //World->LineTraceSingleByChannel(HitResult, OldLocation, NewLocation, ECollisionChannel::ECC_WorldDynamic, QueryParams);
 
-                if (Velocity.IsNearlyZero())
+                if (Velocity.IsNearlyZero(0.1))
                 {
                     //HandleProjectileHit(HitResult, Entity);
 
-                    GEngine->AddOnScreenDebugMessage(100, 2.0f, FColor::Yellow, TEXT("Removed projectile: speed nearly zero"));
+                    GEngine->AddOnScreenDebugMessage(AddOnScreenDebugMessage_CODE + 1, 2.0f, FColor::Yellow, TEXT("Removed projectile: speed nearly zero"));
 
                     CommandBuffer->DestroyEntity(Entity);
 
                 }
             }
 
+            //if (testWriteCount < 1)
+            //if (true)
+            //{
+            //    WriteToNDC(World, UFireSystemSubsystem::Get()->GetProjectileNDC(), ChunkContext);
 
-            //if(tracer) TODO
-            WriteToNDC(World, UFireSystemSubsystem::Get()->GetProjectileNDC(), ChunkContext);
-
+            //    testWriteCount++;
+            //}
         });
+
+    
 
 
 
@@ -126,10 +140,11 @@ void UBallisticProcessor::WriteToNDC(UWorld* World, UNiagaraDataChannel* Project
     }
 
     TArrayView<FTransformFragment> TransformList = LocalContext.GetMutableFragmentView<FTransformFragment>();
-    TConstArrayView<FMassVelocityFragment> VelocityList = LocalContext.GetFragmentView<FMassVelocityFragment>();
+    TConstArrayView<FBalisticVelocityFragment> VelocityList = LocalContext.GetFragmentView<FBalisticVelocityFragment>();
 
     UNiagaraDataChannelWriter* Writer = UNiagaraDataChannelLibrary::WriteToNiagaraDataChannel_WithContext(World, ProjectileStateChannel->GetAsset(), *AccessContext,
             NumEntities, true, true, true, TEXT("MassProjectileUpdate"));
+
 
     checkf(Writer, TEXT("UNiagaraDataChannelWriter is null"));
 
@@ -141,8 +156,9 @@ void UBallisticProcessor::WriteToNDC(UWorld* World, UNiagaraDataChannel* Project
 
         //Writer->WriteInt(TEXT("EntityIndex"), Index, Entity.Index);
         //Writer->WriteInt(TEXT("EntitySerial"), Index, Entity.SerialNumber);
+        //Writer->WriteInt(TEXT("NDCIndex"), Index, Index);
         Writer->WritePosition(TEXT("Position"), Index, TransformList[Index].GetTransform().GetLocation());
-        Writer->WriteVector(TEXT("Velocity"), Index, VelocityList[Index].Value);
+        Writer->WriteVector(TEXT("Velocity"), Index, VelocityList[Index].Velocity);
     }
 }
 
@@ -173,13 +189,16 @@ void UBallisticProcessor::HandleProjectileHit(const FHitResult& HitResult, const
 void UBallisticProcessor::CalculateAirDrag(FVector& Velocity)
 {
     //TODO hardcoded for now
-    const float DragCoefficient = 0.0001f;
-    float SpeedSq = Velocity.SizeSquared();
+    const float DragCoeff = 0.00002f;
+    const float Speed = Velocity.Size();
 
-    if (SpeedSq > KINDA_SMALL_NUMBER)
+    if (Speed > KINDA_SMALL_NUMBER)
     {
-        FVector DragForce = -Velocity * (FMath::Sqrt(SpeedSq) * DragCoefficient);
-        Velocity += DragForce * DeltaTime;
+        //FVector DragForce = -Velocity * (FMath::Sqrt(SpeedSq) * DragCoeff);
+        //Velocity += DragForce * DeltaTime;
+
+        const float DragFactor = FMath::Min(Speed * DragCoeff * DeltaTime, 0.99f);
+        Velocity -= Velocity * DragFactor;
     }
 
 }

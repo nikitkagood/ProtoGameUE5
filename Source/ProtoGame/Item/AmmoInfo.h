@@ -35,13 +35,10 @@ struct PROTOGAME_API FAmmoInfo : public FTableRowBase
 	GENERATED_BODY()
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (AllowPrivateAccess = true))
-	TSubclassOf<AProjectile> projectile_class;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (AllowPrivateAccess = true))
 	FGameplayTag Caliber;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (AllowPrivateAccess = true))
-	float initial_velocity;
+	float InitialVelocity;
 	
 	//TODO: implement
 	//Either this or drop-off curve
@@ -56,7 +53,7 @@ struct PROTOGAME_API FAmmoInfo : public FTableRowBase
 
 	//angle when maximum ricochet chance is achieved
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (AllowPrivateAccess = true))
-	float Ricochet_angle;
+	float RicochetAngle;
 };
 
 USTRUCT(BlueprintType)

@@ -151,7 +151,8 @@ protected:
 
 	//void SpawnMuzzleFlash(USkeletalMeshComponent* sk_comp) const;
 
-	bool LoadAmmoIntoChamberFromMag();
+	void LoadAmmoIntoChamberFromMag();
+	void OnLastMagRound() {};
 
 	bool AddAttachmentMesh(USkeletalMeshComponent* sk_comp, UWeaponAttachment* attachment);
 	void RemoveAttachmentMesh(USkeletalMeshComponent* sk_comp, UWeaponAttachment* attachment);
@@ -188,4 +189,6 @@ protected:
 
 	//Cached mag
 	UWeaponAttachmentMagazine* MagazineAttachment;
+
+	bool TestFire = false;
 };

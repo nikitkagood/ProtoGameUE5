@@ -150,21 +150,14 @@ void UWeaponGun::Fire()
 		return;
 	}
 
-	if(weapon_gun_info.bHasChamber)
+	if(weapon_gun_info.bHasChamber && weapon_gun_info.Chamber != nullptr)
 	{
-		if(weapon_gun_info.Chamber != nullptr)
+		gun_actor->Fire();
+
+		if (TestFire == false)
 		{
-			if(weapon_gun_info.Chamber->GetProjectileClass() == nullptr)
-			{
-				checkf(false, TEXT("Projectile isn't assigned, can't fire."));
-				return;
-			}
-
-			gun_actor->Fire();
-
 			LoadAmmoIntoChamberFromMag();
 		}
-
 	}
 	//TODO
 	else //if no chamber 
@@ -418,23 +411,14 @@ void UWeaponGun::SetupAnimInstance(USkeletalMeshComponent* sk_comp)
 //
 
 
-bool UWeaponGun::LoadAmmoIntoChamberFromMag()
+void UWeaponGun::LoadAmmoIntoChamberFromMag()
 {
-	auto* mag = Cast<UWeaponAttachmentMagazine>(MagazineAttachment);
-
-	if(mag == nullptr)
-	{
-		return false;
-	}
-
-	weapon_gun_info.Chamber = mag->Pop();
+	weapon_gun_info.Chamber = MagazineAttachment->Pop();
 
 	if(weapon_gun_info.Chamber == nullptr)
 	{
-		return false;
+		OnLastMagRound();
 	}
-
-	return true;
 }
 
 //bool UWeaponGun::OnUse(AActor* caller)
@@ -629,7 +613,8 @@ bool UWeaponGun::CycleChargingHandle()
 {
 	if(weapon_gun_info.bHasChamber)
 	{
-		return LoadAmmoIntoChamberFromMag();
+		LoadAmmoIntoChamberFromMag();
+		return true;
 	}
 
 	return false;

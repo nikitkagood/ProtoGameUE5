@@ -140,7 +140,8 @@ bool UGunRifle::CycleChargingHandle()
 {
 	if(weapon_gun_info.bHasChamber)
 	{
-		return LoadAmmoIntoChamberFromMag();
+		LoadAmmoIntoChamberFromMag();
+		return true;
 	}
 
 	return false;

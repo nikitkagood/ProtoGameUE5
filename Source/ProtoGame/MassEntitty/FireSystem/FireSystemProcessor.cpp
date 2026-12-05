@@ -1,6 +1,6 @@
 ﻿#include "FireSystemProcessor.h"
 
-UFireSystemProcessor::UFireSystemProcessor() : WeaponQuery(*this)
+UFireSystemProcessor::UFireSystemProcessor() : Query(*this)
 {
     //Might be needed:
     //Executes only on Clients and Standalone
@@ -8,11 +8,11 @@ UFireSystemProcessor::UFireSystemProcessor() : WeaponQuery(*this)
 
     //Execution order matters WITHIN one frame
     ExecutionOrder.ExecuteInGroup = UE::Mass::ProcessorGroupNames::UpdateWorldFromMass; 
-    ExecutionOrder.ExecuteBefore.Add(TEXT("UBallisticProcessor"));
+    //ExecutionOrder.ExecuteBefore.Add(TEXT("UBallisticProcessor"));
 
     bAutoRegisterWithProcessingPhases = true;
     SetProcessingPhase(EMassProcessingPhase::PrePhysics);
-    bRequiresGameThreadExecution = false; //async
+    bRequiresGameThreadExecution = true;
 }
 
 bool UFireSystemProcessor::CheckNetMode(FMassEntityManager& EntityManager)
@@ -28,33 +28,39 @@ bool UFireSystemProcessor::CheckNetMode(FMassEntityManager& EntityManager)
 
 void UFireSystemProcessor::InitializeInternal(UObject& obj, const TSharedRef<FMassEntityManager>& EntityManager)
 {
-    //Maybe CallInitialize()
 
-    TArray<UScriptStruct*> BulletFragments;
-    BulletFragments.Add(FTransformFragment::StaticStruct()); //transform
+    //TArray<UScriptStruct*> BulletFragments;
+    //BulletFragments.Add(FTransformFragment::StaticStruct()); //transform
     //BulletFragments.Add(FProjectileVelocityFragment::StaticStruct()); //velocity
     //BulletFragments.Add(FBulletDamageFragment::StaticStruct()); //damage
 
-    BulletArchetype = EntityManager.Get().CreateArchetype(BulletFragments);
+    //BulletArchetype = EntityManager.Get().CreateArchetype(BulletFragments);
+
+    AccessContext = &UNiagaraDataChannelLibrary::GetUsableAccessContextFromNDC(UFireSystemSubsystem::Get()->GetProjectileNDC()->GetAsset());
 
 }
 
 void UFireSystemProcessor::ConfigureQueries(const TSharedRef<FMassEntityManager>& EntityManager)
 {
-    Super::ConfigureQueries(EntityManager);
+    //WeaponQuery.AddTagRequirement<FMEFireTag>(EMassFragmentPresence::All);
 
-    WeaponQuery.AddTagRequirement<FMEFireTag>(EMassFragmentPresence::All);
-
-    //WeaponQuery.AddRequirement<FFireTriggerFragment>(EMassFragmentAccess::ReadWrite);
-    //WeaponQuery.AddRequirement<FWeaponStatsFragment>(EMassFragmentAccess::ReadWrite);
-    //WeaponQuery.AddRequirement<FWeaponTransformFragment>(EMassFragmentAccess::ReadOnly);
+    Query.AddRequirement<FTransformFragment>(EMassFragmentAccess::ReadWrite);
+    Query.AddRequirement<FBalisticVelocityFragment>(EMassFragmentAccess::ReadWrite);
+    Query.AddRequirement<FBallisticVisualFragment>(EMassFragmentAccess::ReadWrite);
 }
 
 void UFireSystemProcessor::Execute(FMassEntityManager& EntityManager, FMassExecutionContext& GlobalContext)
 {
     const float DeltaTime = GlobalContext.GetDeltaTimeSeconds();
 
-    WeaponQuery.ForEachEntityChunk(GlobalContext, [DeltaTime](FMassExecutionContext& ChunkContext)
+    UWorld* World = EntityManager.GetWorld();
+
+    if (World == nullptr)
+    {
+        return;
+    }
+
+    Query.ForEachEntityChunk(GlobalContext, [DeltaTime, World, this](FMassExecutionContext& ChunkContext)
         {
             const int32 NumEntities = ChunkContext.GetNumEntities();
 
@@ -63,22 +69,132 @@ void UFireSystemProcessor::Execute(FMassEntityManager& EntityManager, FMassExecu
                 return;
             }
 
-            //TArrayView<FFireTriggerFragment> ProjectileList = ChunkContext.GetMutableFragmentView<FFireTriggerFragment>();
-
-            // 2. Линейный проход по массиву в кэше процессора (DOD в действии)
-            //for (int32 i = 0; i < NumEntities; ++i)
-            //{
-                //FBulletFragment& Bullet = BulletList[i];
-
-                //Bullet.Velocity += FVector(0.f, 0.f, -980.f) * DeltaTime;
-
-                //Bullet.Position += Bullet.Velocity * DeltaTime;
-
-                // ЗДЕСЬ ЖЕ можно делать быстрый Async Line Trace для коллизии
-            //}
+            WriteToNDC(World, UFireSystemSubsystem::Get()->GetProjectileNDC(), ChunkContext);
         });
-
-    //3. После этого кадра массив координат готов. 
-    // Отдельная система соберет эти BulletList[i].Position и одной пачкой скинет в Niagara.
 }
 
+void UFireSystemProcessor::DestroyBallisticEntity(FMassCommandBuffer& CommandBuffer)
+{
+    //CommandBuffer->DestroyEntity(Entity);
+}
+
+void UFireSystemProcessor::WriteToNDC(UWorld* World, UNiagaraDataChannel* ProjectileStateChannel, FMassExecutionContext& LocalContext)
+{
+    TRACE_CPUPROFILER_EVENT_SCOPE(UBallisticProcessor::WriteToNDC);
+
+    auto NumEntities = LocalContext.GetNumEntities();
+
+    if (NumEntities < 1)
+    {
+        //there is nothing to write
+        return;
+    }
+
+    //if (TestWriteCounter >= 1) //TODO
+    //{
+    //    return;
+    //}
+    //else TestWriteCounter++;
+
+    if (!IsValid(ProjectileStateChannel))
+    {
+        return;
+    }
+
+    check(ProjectileStateChannel->GetAsset());
+
+    TConstArrayView<FTransformFragment> TransformList = LocalContext.GetFragmentView<FTransformFragment>();
+    TConstArrayView<FBalisticVelocityFragment> VelocityList = LocalContext.GetFragmentView<FBalisticVelocityFragment>();
+    TArrayView<FBallisticVisualFragment> VisualList = LocalContext.GetMutableFragmentView<FBallisticVisualFragment>();
+
+    check(TransformList.Num() == NumEntities);
+    check(VelocityList.Num() == NumEntities);
+
+    FNDCScopedWriter<FProjectileTypedNDCWriter> Writer(ProjectileWriter);
+
+    check(Writer->BeginWrite(World, ProjectileStateChannel, *AccessContext, NumEntities, true, true, true));
+
+    for (int32 Index = 0; Index < NumEntities; ++Index)
+    {
+        //Typed writer
+        Writer->WritePosition(Index, TransformList[Index].GetTransform().GetLocation());
+        Writer->WriteVelocity(Index, VelocityList[Index].Velocity);
+        Writer->WriteSpawnEnabled(Index, VisualList[Index].WriteNDC_DrawTracer);
+        Writer->WriteColor(Index, {0, 0, 1});
+
+        //VisualList[Index].WriteNDC_DrawTracer = false;
+
+        UE_LOG(LogTemp, Warning, TEXT("Written projectile: %d"), Index);
+        GEngine->AddOnScreenDebugMessage(103, 1.f, FColor::Orange, FString::Printf(TEXT("Written projectile: %d"), Index));
+    }
+
+}
+
+//void UFireSystemProcessor::WriteToNDC(UWorld* World, UNiagaraDataChannel* ProjectileStateChannel, FMassExecutionContext& LocalContext)
+//{
+//    TRACE_CPUPROFILER_EVENT_SCOPE(UBallisticProcessor::WriteToNDC);
+//
+//    auto NumEntities = LocalContext.GetNumEntities();
+//
+//    if (NumEntities < 1)
+//    {
+//        //there is nothing to write
+//        return;
+//    }
+//
+//    //if (TestWriteCounter >= 1) //TODO
+//    //{
+//    //    return;
+//    //}
+//    //else TestWriteCounter++;
+//
+//    if (!IsValid(ProjectileStateChannel))
+//    {
+//        return;
+//    }
+//
+//    check(ProjectileStateChannel->GetAsset());
+//
+//    TConstArrayView<FTransformFragment> TransformList = LocalContext.GetFragmentView<FTransformFragment>();
+//    TConstArrayView<FBalisticVelocityFragment> VelocityList = LocalContext.GetFragmentView<FBalisticVelocityFragment>();
+//    TArrayView<FBallisticVisualFragment> VisualList = LocalContext.GetMutableFragmentView<FBallisticVisualFragment>();
+//
+//    check(TransformList.Num() == NumEntities);
+//    check(VelocityList.Num() == NumEntities);
+//
+//    UNiagaraDataChannelWriter* Writer = UNiagaraDataChannelLibrary::WriteToNiagaraDataChannel_WithContext(World, ProjectileStateChannel->GetAsset(), *AccessContext,
+//        NumEntities, true, true, true, TEXT("MassProjectileUpdate"));
+//
+//
+//
+//
+//    checkf(Writer, TEXT("UNiagaraDataChannelWriter is null"));
+//
+//    for (int32 Index = 0; Index < NumEntities; ++Index)
+//    {
+//        //if (VisualList[Index].WriteNDC_DrawTracer == true)
+//        //{
+//        //    VisualList[Index].WriteNDC_DrawTracer = false;
+//        //}
+//
+//        //auto EntityID = LocalContext.GetEntity(Index).;
+//
+//
+//        //Writer->WriteID(TEXT("Test"), 0, )
+//
+//        //Writer->WritePosition(TEXT("Position"), Index, Index);
+//        //Writer->WriteInt(TEXT("SpawnCount"), Index, 1);
+//        Writer->WritePosition(TEXT("Position"), Index, TransformList[Index].GetTransform().GetLocation());
+//        Writer->WriteVector(TEXT("Velocity"), Index, VelocityList[Index].Velocity);
+//        Writer->WriteBool(TEXT("SpawnEnabled"), Index, VisualList[Index].WriteNDC_DrawTracer);
+//        //Writer->WriteInt(TEXT("NDCIndex"), Index, Index);
+//
+//        VisualList[Index].WriteNDC_DrawTracer = false;
+//
+//        UE_LOG(LogTemp, Warning, TEXT("Written projectile: %d"), Index);
+//        GEngine->AddOnScreenDebugMessage(103, 1.f, FColor::Orange, FString::Printf(TEXT("Written projectile: %d"), Index));
+//    }
+//
+//
+//
+//}
