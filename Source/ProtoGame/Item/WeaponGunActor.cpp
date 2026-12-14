@@ -2,19 +2,17 @@
 
 #include "WeaponGunActor.h"
 #include "Animation/GunAnimInstance.h"
-#include "Projectile.h"
+#include "AmmoBase.h"
 #include "Item/WeaponInfo.h"
+#include "MassEntitty/FireSystem/FireSystemFragments.h"
+#include "MassEntitty/FireSystem/FireSystemSubsystem.h"
+#include "Item/WeaponGun.h"
 
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/SkeletalMeshComponent.h"
-
-#include "MassEntitty/FireSystem/FireSystemFragments.h"
 #include "MassEntityManager.h"
-#include "MassEntitty/FireSystem/FireSystemSubsystem.h"
-
-#include "Item/WeaponGun.h"
 
 AWeaponGunActor::AWeaponGunActor()
 {
@@ -41,7 +39,7 @@ void AWeaponGunActor::Fire()
 		if (weapon_gun_info.bHasChamber && weapon_gun_info.Chamber != nullptr)
 		{
 			//Usually Rotation is simply relative X-forward, but not SocketRotation due to bones may be oriented wrong
-			SpawnMassProjectile({ sk_comp->GetComponentRotation(), sk_comp->GetSocketLocation(GetWeaponGunActorInfo().gun_bone_names.MuzzleEnd), {1,1,1} });
+			SpawnMassProjectile({ sk_comp->GetComponentRotation(), sk_comp->GetSocketLocation(GetWeaponGunActorInfo().gun_bone_names.MuzzleEnd), {1,1,1} }, weapon_gun_info.Chamber);
 
 			SpawnMuzzleFlash(GetWeaponGunActorInfo().MuzzleFlash, GetWeaponGunActorInfo().MuzzleLight);
 
@@ -123,22 +121,22 @@ void AWeaponGunActor::SpawnMuzzleFlash(UParticleSystem* MuzzleFlash, TSubclassOf
 
 }
 
-bool AWeaponGunActor::SpawnProjectile(TSubclassOf<AProjectile> projectile_class, const FTransform& transform)
+//bool AWeaponGunActor::SpawnProjectile(TSubclassOf<AProjectile> projectile_class, const FTransform& transform)
+//{
+//	FActorSpawnParameters ActorSpawnParams;
+//	ActorSpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+//	ActorSpawnParams.bHideFromSceneOutliner = true;
+//	ActorSpawnParams.Instigator = Cast<APawn>(GetOwner()); //Simple attempt to get the Pawn as Instigator, may fail
+//	ActorSpawnParams.bAllowDuringConstructionScript = false; //We should not be shooting at this point
+//
+//	return GetWorld()->SpawnActor<AProjectile>(projectile_class, transform, ActorSpawnParams) != nullptr;
+//}
+
+void AWeaponGunActor::SpawnMassProjectile(const FTransform& transform, UAmmoBase* Ammo)
 {
-	FActorSpawnParameters ActorSpawnParams;
-	ActorSpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	ActorSpawnParams.bHideFromSceneOutliner = true;
-	ActorSpawnParams.Instigator = Cast<APawn>(GetOwner()); //Simple attempt to get the Pawn as Instigator, may fail
-	ActorSpawnParams.bAllowDuringConstructionScript = false; //We should not be shooting at this point
+	//check(UFireSystemSubsystem::Get());
 
-	return GetWorld()->SpawnActor<AProjectile>(projectile_class, transform, ActorSpawnParams) != nullptr;
-}
-
-void AWeaponGunActor::SpawnMassProjectile(const FTransform& transform)
-{
-	check(UFireSystemSubsystem::Get());
-
-	UFireSystemSubsystem::Get()->SpawnEntity(transform);
+	UFireSystemSubsystem::GetSubsystem(*GetWorld())->SpawnEntity(transform, Ammo);
 }
 
 const FWeaponGunActorInfo& AWeaponGunActor::GetWeaponGunActorInfo()

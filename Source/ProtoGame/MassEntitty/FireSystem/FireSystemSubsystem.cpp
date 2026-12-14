@@ -8,26 +8,35 @@
 #include "NiagaraDataChannelAccessor.h"
 #include "NiagaraDataChannelAsset.h"
 
-UFireSystemSubsystem* UFireSystemSubsystem::Instance = nullptr; 
+//UFireSystemSubsystem* UFireSystemSubsystem::Instance = nullptr; 
 
-void UFireSystemSubsystem::SpawnEntity(const FTransform& transform) const
+UFireSystemSubsystem* UFireSystemSubsystem::GetSubsystem(const UWorld& World)
+{
+    return UWorld::GetSubsystem<UFireSystemSubsystem>(&World);
+}
+
+void UFireSystemSubsystem::SpawnEntity(const FTransform& transform, UAmmoBase* Ammo) const
 {
     FTransformFragment TransformFragment = transform;
 
-    const int32 MUZZLE_VELOCITY_PLACEHOLDER = 500;
+    const int32 MUZZLE_VELOCITY_PLACEHOLDER = 1000;
 
     FBalisticVelocityFragment VelocityFragment = transform.GetRotation().GetForwardVector() * MUZZLE_VELOCITY_PLACEHOLDER;
 
-    auto VisualFragment = FBallisticVisualFragment(true);
+    auto VisualFragment = FBallisticVisualFragment(true, true);
 
-    //CommandBuffer.PushCommand<FMassCommandAddFragmentsTransitional>(BulletEntity, FBalisticVelocityFragment::StaticStruct(), FInstancedStruct::Make(InitialVelocity));
+    auto& SharedBallisticParameters = CachedEntityManager->GetOrCreateConstSharedFragment<FBallisticParametersFragment_ConstShared>();
+    auto& SharedVisual = CachedEntityManager->GetOrCreateConstSharedFragment<FBallisticVisualFragment_ConstShared>(FLinearColor{0, 0, 1});
 
-     //Example:
-    //Context.Defer().PushCommand<FMassCommandBuildEntity>(Entity, FMyFragmentA(42), FMyTag())
+    FMassArchetypeSharedFragmentValues SharedValues;
+    SharedValues.Add(SharedBallisticParameters);
+    SharedValues.Add(SharedVisual);
 
     FMassEntityHandle Entity = CachedEntityManager->ReserveEntity();
 
-    CachedEntityManager->Defer().PushCommand<FMassCommandBuildEntity>(Entity, TransformFragment, VelocityFragment, VisualFragment);
+    //Context.Defer().PushCommand<FMassCommandBuildEntity>(Entity, FMyFragmentA(42), FMyTag())
+
+    CachedEntityManager->Defer().PushCommand<FMassCommandBuildEntityWithSharedFragments>(Entity, MoveTemp(SharedValues), TransformFragment, VelocityFragment, VisualFragment);
 
 }
 
@@ -41,15 +50,6 @@ void UFireSystemSubsystem::Initialize(FSubsystemCollectionBase& Collection)
     {
         return;
     }
-
-    if (Instance != nullptr && World->WorldType == EWorldType::Game && World->WorldType == EWorldType::PIE)
-    {
-        checkf(false, TEXT("Double initialization isn't allowed")); //might occur when multiple worlds running
-    }
-
-    Instance = this;
-
-    check(Instance);
 
     UMassEntitySubsystem* EntitySubsystem = Collection.InitializeDependency<UMassEntitySubsystem>();
 

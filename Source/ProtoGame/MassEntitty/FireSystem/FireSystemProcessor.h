@@ -22,7 +22,7 @@ struct FProjectileTypedNDCWriter : public FNDCWriterBase
 {
     NDCVarWriter(FNiagaraPosition, Position);
     NDCVarWriter(FVector, Velocity);
-    NDCVarWriter(bool, SpawnEnabled);
+    NDCVarWriter(bool, SpawnEnabled); 
     NDCVarWriter(FLinearColor, Color);
 };
 
@@ -35,24 +35,7 @@ class PROTOGAME_API UFireSystemProcessor : public UMassProcessor
 public:
     UFireSystemProcessor();
 
-    //void QueueFireCommand(const FFireCommand& Cmd);
-    //Commands.PushCommand<FCreateEntityCommand>(
-    //    [Cmd](FMassEntityManager& Manager)
-    //    {
-    //        FMassEntityHandle Entity = Manager.CreateEntity();
-
-    //        Manager.AddComponent<FTransform>(Entity,
-    //            FTransform(Cmd.MuzzleRotation, Cmd.MuzzleLocation));
-
-    //        Manager.AddComponent<FVelocity>(Entity,
-    //            FVelocity{ Cmd.MuzzleRotation.Vector() * Cmd.MuzzleVelocity });
-
-    //        Manager.AddComponent<FOwnerData>(Entity,
-    //            FOwnerData{ Cmd.Instigator });
-    //    }
-    //);
-
-    static void DestroyBallisticEntity(FMassCommandBuffer& CommandBuffer);
+    //static void DestroyEntityProjectile(FMassCommandBuffer& CommandBuffer);
 
 protected:
     virtual void InitializeInternal(UObject& obj, const TSharedRef<FMassEntityManager>& EntityManager) override;
@@ -63,14 +46,13 @@ protected:
 
     bool CheckNetMode(FMassEntityManager& EntityManager);
 
+    //Requires game thread
     void WriteToNDC(UWorld* World, UNiagaraDataChannel* ProjectileStateChannel, FMassExecutionContext& Context);
 
-    //int32 GetNDC_ID();
-
-    //int32 GetNDC_HighestID();
+    //auto GetEntityManagerChecked(UWorld World) { return UE::Mass::Utils::GetEntityManagerChecked(World); };
 
 private:
-    //FMassArchetypeHandle BulletArchetype;
+    UFireSystemSubsystem* FireSubsystem;
 
     FNDCAccessContextInst* AccessContext;
 
@@ -78,8 +60,6 @@ private:
 
     FProjectileTypedNDCWriter ProjectileWriter;
 
-
-    //int32 TestWriteCounter = 0;
 
 };
 

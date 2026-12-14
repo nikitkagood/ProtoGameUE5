@@ -17,12 +17,44 @@ UBallisticProcessor::UBallisticProcessor() : BallisticQuery(*this)
 
     bAutoRegisterWithProcessingPhases = true;
     SetProcessingPhase(EMassProcessingPhase::PrePhysics);
-    bRequiresGameThreadExecution = true;
+    bRequiresGameThreadExecution = false;
+}
+
+float UBallisticProcessor::GetMachMultiplier(float Speed)
+{
+    constexpr float SubsonicMachLimit = 0.8f;
+    constexpr float TransonicMachCenter = 1.0f;
+    constexpr float SupersonicMachLimit = 1.2f;
+
+    const float MachNumber = Speed / SpeedOfSound;
+
+    if (MachNumber < SubsonicMachLimit)
+    {
+        return SubsonicMultiplier;
+    }
+
+    if (MachNumber < TransonicMachCenter)
+    {
+        const float Alpha = (MachNumber - SubsonicMachLimit) /
+            (TransonicMachCenter - SubsonicMachLimit);
+
+        return FMath::Lerp(SubsonicMultiplier, TransonicMultiplier, Alpha);
+    }
+
+    if (MachNumber < SupersonicMachLimit)
+    {
+        const float Alpha = (MachNumber - TransonicMachCenter) /
+            (SupersonicMachLimit - TransonicMachCenter);
+
+        return FMath::Lerp(TransonicMultiplier, SupersonicMultiplier, Alpha);
+    }
+
+    return SupersonicMultiplier;
 }
 
 void UBallisticProcessor::InitializeInternal(UObject& obj, const TSharedRef<FMassEntityManager>& EntityManager)
 {
-    AccessContext = &UNiagaraDataChannelLibrary::GetUsableAccessContextFromNDC(UFireSystemSubsystem::Get()->GetProjectileNDC()->GetAsset());
+    AccessContext = &UNiagaraDataChannelLibrary::GetUsableAccessContextFromNDC(UFireSystemSubsystem::GetSubsystem(*GetWorld())->GetProjectileNDC()->GetAsset());
 }
 
 void UBallisticProcessor::ConfigureQueries(const TSharedRef<FMassEntityManager>& EntityManager)
@@ -32,13 +64,15 @@ void UBallisticProcessor::ConfigureQueries(const TSharedRef<FMassEntityManager>&
 
     BallisticQuery.AddRequirement<FTransformFragment>(EMassFragmentAccess::ReadWrite);
     BallisticQuery.AddRequirement<FBalisticVelocityFragment>(EMassFragmentAccess::ReadWrite);
+    BallisticQuery.AddConstSharedRequirement<FBallisticParametersFragment_ConstShared>(EMassFragmentPresence::All);
+
 }
 
 void UBallisticProcessor::Execute(FMassEntityManager& EntityManager, FMassExecutionContext& GlobalContext)
 {
     constexpr auto AddOnScreenDebugMessage_CODE = 100;
 
-    DeltaTime = GlobalContext.GetDeltaTimeSeconds();
+    ProcessorDeltaTime = GlobalContext.GetDeltaTimeSeconds();
 
     auto CommandBuffer = GlobalContext.GetSharedDeferredCommandBuffer().Get();
 
@@ -58,14 +92,14 @@ void UBallisticProcessor::Execute(FMassEntityManager& EntityManager, FMassExecut
         {
             const int32 NumEntities = ChunkContext.GetNumEntities();
 
-            if (NumEntities <= 0)
+            if (NumEntities < 1)
             {
                 return;
             }
 
             TArrayView<FTransformFragment> TransformList = ChunkContext.GetMutableFragmentView<FTransformFragment>();
-
             TArrayView<FBalisticVelocityFragment> VelocityList = ChunkContext.GetMutableFragmentView<FBalisticVelocityFragment>();
+            const auto& BallisticParameters = ChunkContext.GetConstSharedFragment<FBallisticParametersFragment_ConstShared>();
 
             for (int32 i = 0; i < NumEntities; ++i)
             {
@@ -74,17 +108,14 @@ void UBallisticProcessor::Execute(FMassEntityManager& EntityManager, FMassExecut
                 FTransform& Transform = TransformList[i].GetMutableTransform();
                 FVector& Velocity = VelocityList[i].Velocity;
 
+                Velocity += Gravity * ProcessorDeltaTime;
+
+                ApplyAirDrag(Velocity, BallisticParameters.DragCoefficient, ProcessorDeltaTime);
+
                 FVector OldLocation = Transform.GetLocation();
-                FVector NewLocation = OldLocation + (Velocity * DeltaTime);
-                //NewLocation.Z -= 0.2 * DeltaTime;
-
-                //CalculateAirDrag(Velocity);
-
-                Velocity -= Velocity * 0.9 * DeltaTime; //TODO
+                FVector NewLocation = OldLocation + (Velocity * ProcessorDeltaTime);
 
                 Transform.SetLocation(NewLocation);
-
-                volatile FVector dbg_velocity = VelocityList[i].Velocity;
 
                 GEngine->AddOnScreenDebugMessage(AddOnScreenDebugMessage_CODE, 2.0f, FColor::Yellow, FString::Printf(TEXT("Velocity: %s NewLocation: %s"), *Velocity.ToString(), *NewLocation.ToString()));
 
@@ -94,72 +125,15 @@ void UBallisticProcessor::Execute(FMassEntityManager& EntityManager, FMassExecut
                 //TODO: different shape traces, async trace or GPU compute
                 //World->LineTraceSingleByChannel(HitResult, OldLocation, NewLocation, ECollisionChannel::ECC_WorldDynamic, QueryParams);
 
-                if (Velocity.IsNearlyZero(0.1))
+                if (Velocity.SizeSquared() <= FMath::Square (NearlyZeroVelocity))
                 {
-                    //HandleProjectileHit(HitResult, Entity);
-
                     GEngine->AddOnScreenDebugMessage(AddOnScreenDebugMessage_CODE + 1, 2.0f, FColor::Yellow, TEXT("Removed projectile: speed nearly zero"));
 
                     CommandBuffer->DestroyEntity(Entity);
 
                 }
             }
-
-            //if (testWriteCount < 1)
-            //if (true)
-            //{
-            //    WriteToNDC(World, UFireSystemSubsystem::Get()->GetProjectileNDC(), ChunkContext);
-
-            //    testWriteCount++;
-            //}
         });
-
-    
-
-
-
-}
-
-void UBallisticProcessor::WriteToNDC(UWorld* World, UNiagaraDataChannel* ProjectileStateChannel, FMassExecutionContext& LocalContext)
-{
-    TRACE_CPUPROFILER_EVENT_SCOPE(UBallisticProcessor::WriteToNDC);
-
-    if (!IsValid(ProjectileStateChannel))
-    {
-        return;
-    }
-
-    check(ProjectileStateChannel->GetAsset());
-
-    auto NumEntities = LocalContext.GetNumEntities();
-
-    if (NumEntities < 1)
-    {
-        //there is nothing to write
-        return;
-    }
-
-    TArrayView<FTransformFragment> TransformList = LocalContext.GetMutableFragmentView<FTransformFragment>();
-    TConstArrayView<FBalisticVelocityFragment> VelocityList = LocalContext.GetFragmentView<FBalisticVelocityFragment>();
-
-    UNiagaraDataChannelWriter* Writer = UNiagaraDataChannelLibrary::WriteToNiagaraDataChannel_WithContext(World, ProjectileStateChannel->GetAsset(), *AccessContext,
-            NumEntities, true, true, true, TEXT("MassProjectileUpdate"));
-
-
-    checkf(Writer, TEXT("UNiagaraDataChannelWriter is null"));
-
-    for (int32 Index = 0; Index < NumEntities; ++Index)
-    {
-        //const FMassEntityHandle Entity = LocalContext.GetEntity(Index);
-
-        //volatile auto VelocityDbg = VelocityList[Index].Value;
-
-        //Writer->WriteInt(TEXT("EntityIndex"), Index, Entity.Index);
-        //Writer->WriteInt(TEXT("EntitySerial"), Index, Entity.SerialNumber);
-        //Writer->WriteInt(TEXT("NDCIndex"), Index, Index);
-        Writer->WritePosition(TEXT("Position"), Index, TransformList[Index].GetTransform().GetLocation());
-        Writer->WriteVector(TEXT("Velocity"), Index, VelocityList[Index].Velocity);
-    }
 }
 
 void UBallisticProcessor::HandleProjectileHit(const FHitResult& HitResult, const FMassEntityHandle& Entity)
@@ -186,19 +160,25 @@ void UBallisticProcessor::HandleProjectileHit(const FHitResult& HitResult, const
     //UGameplayStatics::PlaySoundAtLocation(World, ImpactSound, HitLocation);
 }
 
-void UBallisticProcessor::CalculateAirDrag(FVector& Velocity)
+void UBallisticProcessor::ApplyAirDrag(FVector& Velocity, float DragCoefficient, float DeltaTime)
 {
-    //TODO hardcoded for now
-    const float DragCoeff = 0.00002f;
+    if (DragCoefficient < 0)
+    {
+        DragCoefficient = 0;
+    }
     const float Speed = Velocity.Size();
 
     if (Speed > KINDA_SMALL_NUMBER)
     {
-        //FVector DragForce = -Velocity * (FMath::Sqrt(SpeedSq) * DragCoeff);
-        //Velocity += DragForce * DeltaTime;
+        float Factor = DragCoefficient * Speed * DeltaTime;
 
-        const float DragFactor = FMath::Min(Speed * DragCoeff * DeltaTime, 0.99f);
-        Velocity -= Velocity * DragFactor;
+        if (UseMachApproximate)
+        {
+            Factor *= GetMachMultiplier(Speed);
+        }
+
+        Velocity *= 1.0f / (1.0f + Factor);
     }
 
 }
+    

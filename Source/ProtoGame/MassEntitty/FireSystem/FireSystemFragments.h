@@ -28,19 +28,54 @@ struct FBalisticVelocityFragment : public FMassFragment
 };
 
 USTRUCT()
+struct FBallisticParametersFragment_ConstShared : public FMassConstSharedFragment
+{
+    GENERATED_BODY()
+
+    FBallisticParametersFragment_ConstShared() = default;
+
+    FBallisticParametersFragment_ConstShared(float DragCoefficient) :DragCoefficient(DragCoefficient)
+    {
+    }
+
+    //Unified drag coefficient
+    UPROPERTY()
+    float DragCoefficient = 0.0003f;
+};
+
+
+//Per projectile instance
+USTRUCT()
 struct FBallisticVisualFragment : public FMassFragment
 {
     GENERATED_BODY()
 
     FBallisticVisualFragment() = default;
 
-    FBallisticVisualFragment(bool WriteNDC_DrawTracer) : WriteNDC_DrawTracer(WriteNDC_DrawTracer)
+    FBallisticVisualFragment(bool WriteNDC, bool VisualTracer) : WriteNDC(WriteNDC), VisualTracer(VisualTracer)
     {}
 
-    //Whether to write NDC for tracer visualization
-    bool WriteNDC_DrawTracer = false; 
+    //Whether to write to NDC at all
+    bool WriteNDC = true; 
+
+    //Whether it shows visual spectrum tracer
+    bool VisualTracer = true;
 };
 
+//Per projectile class
+USTRUCT()
+struct FBallisticVisualFragment_ConstShared : public FMassConstSharedFragment
+{
+    GENERATED_BODY()
+
+    FBallisticVisualFragment_ConstShared() = default;
+
+    FBallisticVisualFragment_ConstShared(FLinearColor TracerColor) :TracerColor(TracerColor)
+    {
+    }
+
+    FLinearColor TracerColor;
+};
 
 //instance-only
 //USTRUCT(BlueprintType)

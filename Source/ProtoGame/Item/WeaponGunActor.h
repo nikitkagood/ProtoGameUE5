@@ -7,11 +7,11 @@
 
 #include "WeaponGunActor.generated.h"
 
-class AProjectile;
 class AEffectBase;
-class AProjectile;
+class UAmmoBase;
 class UParticleSystem;
 class UFWeaponGunActorData;
+
 struct FWeaponGunActorInfo;
 
 //Represents gun in world. Mostly visuals, logic is in ItemObject
@@ -34,11 +34,9 @@ protected:
 	//TODO: refactor, spawning whole new Actor for light is overkill
 	virtual void SpawnMuzzleFlash(UParticleSystem* MuzzleFlash, TSubclassOf<AEffectBase> muzzle_light = nullptr);
 
-	//TODO: make it DOD
-	//It's a temporary solution
-	virtual bool SpawnProjectile(TSubclassOf<AProjectile> projectile_class, const FTransform& transform);
+	///virtual bool SpawnProjectile(TSubclassOf<AProjectile> projectile_class, const FTransform& transform);
 
-	virtual void SpawnMassProjectile(const FTransform& transform);
+	virtual void SpawnMassProjectile(const FTransform& transform, UAmmoBase* Ammo);
 
 	const FWeaponGunActorInfo& GetWeaponGunActorInfo();
 

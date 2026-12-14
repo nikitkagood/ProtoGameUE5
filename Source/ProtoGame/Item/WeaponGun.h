@@ -190,5 +190,5 @@ protected:
 	//Cached mag
 	UWeaponAttachmentMagazine* MagazineAttachment;
 
-	bool TestFire = false;
+	bool TestFire = true;
 };

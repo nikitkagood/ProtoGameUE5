@@ -413,6 +413,11 @@ void UWeaponGun::SetupAnimInstance(USkeletalMeshComponent* sk_comp)
 
 void UWeaponGun::LoadAmmoIntoChamberFromMag()
 {
+	if (IsValid(MagazineAttachment) == false)
+	{
+		return;
+	}
+
 	weapon_gun_info.Chamber = MagazineAttachment->Pop();
 
 	if(weapon_gun_info.Chamber == nullptr)

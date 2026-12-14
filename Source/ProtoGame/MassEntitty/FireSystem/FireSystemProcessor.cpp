@@ -34,9 +34,13 @@ void UFireSystemProcessor::InitializeInternal(UObject& obj, const TSharedRef<FMa
     //BulletFragments.Add(FProjectileVelocityFragment::StaticStruct()); //velocity
     //BulletFragments.Add(FBulletDamageFragment::StaticStruct()); //damage
 
-    //BulletArchetype = EntityManager.Get().CreateArchetype(BulletFragments);
+    //BulletArchetype = EntityManager.Get().CreateArchetype(BulletFragments); 
 
-    AccessContext = &UNiagaraDataChannelLibrary::GetUsableAccessContextFromNDC(UFireSystemSubsystem::Get()->GetProjectileNDC()->GetAsset());
+    FireSubsystem = UFireSystemSubsystem::GetSubsystem(*GetWorld());
+
+    check(FireSubsystem);
+
+    AccessContext = &UNiagaraDataChannelLibrary::GetUsableAccessContextFromNDC(FireSubsystem->GetProjectileNDC()->GetAsset());
 
 }
 
@@ -46,7 +50,9 @@ void UFireSystemProcessor::ConfigureQueries(const TSharedRef<FMassEntityManager>
 
     Query.AddRequirement<FTransformFragment>(EMassFragmentAccess::ReadWrite);
     Query.AddRequirement<FBalisticVelocityFragment>(EMassFragmentAccess::ReadWrite);
+
     Query.AddRequirement<FBallisticVisualFragment>(EMassFragmentAccess::ReadWrite);
+    Query.AddConstSharedRequirement<FBallisticVisualFragment_ConstShared>(EMassFragmentPresence::All);
 }
 
 void UFireSystemProcessor::Execute(FMassEntityManager& EntityManager, FMassExecutionContext& GlobalContext)
@@ -64,37 +70,25 @@ void UFireSystemProcessor::Execute(FMassEntityManager& EntityManager, FMassExecu
         {
             const int32 NumEntities = ChunkContext.GetNumEntities();
 
-            if (NumEntities <= 0)
+            if (NumEntities < 1)
             {
                 return;
             }
 
-            WriteToNDC(World, UFireSystemSubsystem::Get()->GetProjectileNDC(), ChunkContext);
+            WriteToNDC(World, FireSubsystem->GetProjectileNDC(), ChunkContext);
         });
 }
 
-void UFireSystemProcessor::DestroyBallisticEntity(FMassCommandBuffer& CommandBuffer)
-{
-    //CommandBuffer->DestroyEntity(Entity);
-}
+//void UFireSystemProcessor::DestroyEntityProjectile(FMassCommandBuffer& CommandBuffer)
+//{
+//    //CommandBuffer->DestroyEntity(Entity);
+//}
 
 void UFireSystemProcessor::WriteToNDC(UWorld* World, UNiagaraDataChannel* ProjectileStateChannel, FMassExecutionContext& LocalContext)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(UBallisticProcessor::WriteToNDC);
 
     auto NumEntities = LocalContext.GetNumEntities();
-
-    if (NumEntities < 1)
-    {
-        //there is nothing to write
-        return;
-    }
-
-    //if (TestWriteCounter >= 1) //TODO
-    //{
-    //    return;
-    //}
-    //else TestWriteCounter++;
 
     if (!IsValid(ProjectileStateChannel))
     {
@@ -106,23 +100,28 @@ void UFireSystemProcessor::WriteToNDC(UWorld* World, UNiagaraDataChannel* Projec
     TConstArrayView<FTransformFragment> TransformList = LocalContext.GetFragmentView<FTransformFragment>();
     TConstArrayView<FBalisticVelocityFragment> VelocityList = LocalContext.GetFragmentView<FBalisticVelocityFragment>();
     TArrayView<FBallisticVisualFragment> VisualList = LocalContext.GetMutableFragmentView<FBallisticVisualFragment>();
+    const auto& VisualShared = LocalContext.GetConstSharedFragment<FBallisticVisualFragment_ConstShared>();
 
     check(TransformList.Num() == NumEntities);
     check(VelocityList.Num() == NumEntities);
+    check(VisualList.Num() == NumEntities);
 
+    //Typed writer
     FNDCScopedWriter<FProjectileTypedNDCWriter> Writer(ProjectileWriter);
 
     check(Writer->BeginWrite(World, ProjectileStateChannel, *AccessContext, NumEntities, true, true, true));
 
     for (int32 Index = 0; Index < NumEntities; ++Index)
     {
-        //Typed writer
+        if (VisualList[Index].WriteNDC == false)
+        {
+            continue;
+        }
+
+        Writer->WriteSpawnEnabled(Index, VisualList[Index].VisualTracer);
         Writer->WritePosition(Index, TransformList[Index].GetTransform().GetLocation());
         Writer->WriteVelocity(Index, VelocityList[Index].Velocity);
-        Writer->WriteSpawnEnabled(Index, VisualList[Index].WriteNDC_DrawTracer);
-        Writer->WriteColor(Index, {0, 0, 1});
-
-        //VisualList[Index].WriteNDC_DrawTracer = false;
+        Writer->WriteColor(Index, VisualShared.TracerColor);
 
         UE_LOG(LogTemp, Warning, TEXT("Written projectile: %d"), Index);
         GEngine->AddOnScreenDebugMessage(103, 1.f, FColor::Orange, FString::Printf(TEXT("Written projectile: %d"), Index));

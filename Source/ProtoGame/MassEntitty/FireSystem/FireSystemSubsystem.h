@@ -16,6 +16,7 @@
 #include "FireSystemSubsystem.generated.h" 
 
 class UNiagaraDataChannel;
+class UAmmoBase;
 
 
 UCLASS(BlueprintType, ClassGroup = FireSystem)
@@ -26,12 +27,14 @@ class PROTOGAME_API UFireSystemSubsystem : public UMassSubsystemBase
 public:
     //UFireSystemSubsystem();
 
-    FORCEINLINE static const UFireSystemSubsystem* Get() { return Instance; }
+    //FORCEINLINE static const UFireSystemSubsystem* Get() { return Instance; }
+
+    static UFireSystemSubsystem* GetSubsystem(const UWorld& World);
 
     UNiagaraDataChannel* GetProjectileNDC() const { return ProjectileNDC; };
 
     //Fire system entity, a bullet, shell etc.
-    void SpawnEntity(const FTransform& transform) const;
+    void SpawnEntity(const FTransform& transform, UAmmoBase* Ammo) const;
 
     //void SpawnEntityBatched();
 
@@ -43,9 +46,6 @@ protected:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Niagara")
     TObjectPtr<UNiagaraDataChannel> ProjectileNDC = nullptr;
 private:
-    //Might be bugged if multiple worlds
-    static UFireSystemSubsystem* Instance;
-
     FMassEntityManager* CachedEntityManager;
 
 };

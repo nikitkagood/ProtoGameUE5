@@ -18,6 +18,9 @@ class PROTOGAME_API UBallisticProcessor : public UMassProcessor
 public:
     UBallisticProcessor();
 
+    //Pretty much this: subsonic (0.8M) - less air drag, transsonic (1.2M) - a lot of drag, supersonic - some added drag still)
+    float GetMachMultiplier(float MachNumber);
+
 protected:
     virtual void InitializeInternal(UObject& obj, const TSharedRef<FMassEntityManager>& EntityManager) override;
 
@@ -27,22 +30,44 @@ protected:
 
     void HandleProjectileHit(const FHitResult& HitResult, const FMassEntityHandle& Entity);
     
-    FORCEINLINE void CalculateAirDrag(FVector& Velocity);
+    FORCEINLINE void ApplyAirDrag(FVector& Velocity, float DragCoefficient, float DeltaTime);
 
 protected:
+    //non-normalized
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (AllowPrivateAccess = true))
+    FVector Gravity = {0, 0, -980.0f};
+
+    //cm/s
     UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, meta = (AllowPrivateAccess = true))
-    FVector Gravity = {0, 0, -1};
+    float NearlyZeroVelocity = 1;
+
+    //Adds general approximate calculations for Mach number
+    UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, meta = (AllowPrivateAccess = true))
+    bool UseMachApproximate = true;
+
+    //TODO: Not implemented
+    //Must be supplied
+    //UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, meta = (AllowPrivateAccess = true))
+    //bool UseMachPerProjectile = false;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, meta = (AllowPrivateAccess = true))
+    float SubsonicMultiplier = 0.85f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, meta = (AllowPrivateAccess = true))
+    float TransonicMultiplier = 1.3f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, meta = (AllowPrivateAccess = true))
+    float SupersonicMultiplier = 1.f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, meta = (AllowPrivateAccess = true))
+    float SpeedOfSound = 34300.0f;
 
 private:
-    //Niagara Data Channel, for visualization
-    void WriteToNDC(UWorld* World, UNiagaraDataChannel* ProjectileStateChannel, FMassExecutionContext& Context);
-
     FMassEntityQuery BallisticQuery;
 
     FNDCAccessContextInst* AccessContext;
 
-    float DeltaTime = 0;
+    float ProcessorDeltaTime = 0;
 
-    int32 testWriteCount = 0;
 };
 
