@@ -5,9 +5,11 @@
 #include "Engine/DataTable.h"
 #include "InventoryItemInfo.h"
 
+#include <MassEntitty/FireSystem/FireSystemFragments.h>
+
+
 #include "AmmoInfo.generated.h"
 
-class AProjectile;
 
 //UENUM(BlueprintType)
 //enum class EAmmoCaliber : uint8
@@ -29,35 +31,87 @@ class AProjectile;
 //
 //};
 
+//USTRUCT(BlueprintType)
+//struct PROTOGAME_API FAmmoInfo : public FTableRowBase
+//{
+//	GENERATED_BODY()
+//
+//	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (AllowPrivateAccess = true))
+//	FGameplayTag Caliber;
+//
+//	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (AllowPrivateAccess = true))
+//	float Damage;
+//
+//	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (AllowPrivateAccess = true))
+//	float Penetration;
+//
+//	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (AllowPrivateAccess = true))
+//	float InitialVelocity;
+//	
+//	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (AllowPrivateAccess = true))
+//	float DragCoefficient;
+//
+//	//angle when maximum ricochet chance is achieved
+//	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (AllowPrivateAccess = true))
+//	float RicochetAngle;
+//
+//	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (AllowPrivateAccess = true))
+//	bool IsTracer = false;
+//
+//	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (AllowPrivateAccess = true))
+//	FLinearColor TracerColor;
+//};
+
 USTRUCT(BlueprintType)
-struct PROTOGAME_API FAmmoInfo : public FTableRowBase
+struct PROTOGAME_API FMassProjectileInfo : public FTableRowBase
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (AllowPrivateAccess = true))
-	FGameplayTag Caliber;
+	FMassProjectileInfo()
+	{
+		//Minimal requirements
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (AllowPrivateAccess = true))
-	float InitialVelocity;
-	
-	//TODO: implement
-	//Either this or drop-off curve
-	//UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (AllowPrivateAccess = true))
-	//float air_resistance;
+		Fragments.Add(FInstancedStruct::Make<FBallisticVisualFragment>());
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (AllowPrivateAccess = true))
-	float Damage;
+		ConstSharedFragments.Add(FInstancedStruct::Make<FBallisticParametersFragment_ConstShared>());
+		ConstSharedFragments.Add(FInstancedStruct::Make<FBallisticVisualFragment_ConstShared>());
+	}
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (AllowPrivateAccess = true))
-	float Penetration;
+	//Per projectile instance
+	UPROPERTY(EditAnywhere, meta = (BaseStruct = "/Script/MassEntity.MassFragment", ExcludeBaseStruct))
+	TArray<FInstancedStruct> Fragments;
 
-	//angle when maximum ricochet chance is achieved
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (AllowPrivateAccess = true))
-	float RicochetAngle;
+	//Mutable per projectile model
+	UPROPERTY(EditAnywhere, meta = (BaseStruct = "/Script/MassEntity.FMassSharedFragment", ExcludeBaseStruct))
+	TArray<FInstancedStruct> SharedFragments;
+
+	//Const per projectile model
+	UPROPERTY(EditAnywhere, meta = (BaseStruct = "/Script/MassEntity.FMassConstSharedFragment", ExcludeBaseStruct))
+	TArray<FInstancedStruct> ConstSharedFragments;
+
+	UPROPERTY(EditAnywhere, meta = (BaseStruct = "/Script/MassEntity.FMassTag", ExcludeBaseStruct))
+	TArray<FInstancedStruct> Tags;
 };
 
+//USTRUCT(BlueprintType)
+//struct PROTOGAME_API FAmmoTable : public FTableRowBase
+//{
+//	GENERATED_BODY()
+//
+//	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, meta = (AllowPrivateAccess = true))
+//	FInventoryItemInfo inventory_item_info;
+//
+//	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, meta = (AllowPrivateAccess = true))
+//	FItemThumbnailInfo item_thumbnail_info;
+//
+//	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, meta = (AllowPrivateAccess = true))
+//	FAmmoInfo ammo_info;
+//};
+
+//Fragments are per-entity
+//Shared fragments are reused among many entities
 USTRUCT(BlueprintType)
-struct PROTOGAME_API FAmmoTable : public FTableRowBase
+struct FMassAmmoTable : public FTableRowBase
 {
 	GENERATED_BODY()
 
@@ -68,5 +122,5 @@ struct PROTOGAME_API FAmmoTable : public FTableRowBase
 	FItemThumbnailInfo item_thumbnail_info;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, meta = (AllowPrivateAccess = true))
-	FAmmoInfo ammo_info;
+	FMassProjectileInfo mass_projectile_info;
 };

@@ -14,10 +14,6 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "MassEntityManager.h"
 
-AWeaponGunActor::AWeaponGunActor()
-{
-
-}
 
 void AWeaponGunActor::Fire()
 {
@@ -132,11 +128,18 @@ void AWeaponGunActor::SpawnMuzzleFlash(UParticleSystem* MuzzleFlash, TSubclassOf
 //	return GetWorld()->SpawnActor<AProjectile>(projectile_class, transform, ActorSpawnParams) != nullptr;
 //}
 
-void AWeaponGunActor::SpawnMassProjectile(const FTransform& transform, UAmmoBase* Ammo)
+void AWeaponGunActor::SpawnMassProjectile(const FTransform& Transform, UAmmoBase* Ammo)
 {
-	//check(UFireSystemSubsystem::Get());
+	auto* MassProjectileInfo = Ammo->GetMassProjectileInfoPtrFromDT();
 
-	UFireSystemSubsystem::GetSubsystem(*GetWorld())->SpawnEntity(transform, Ammo);
+	if (MassProjectileInfo == nullptr)
+	{
+		return;
+	}
+
+	auto* FS = UFireSystemSubsystem::GetSubsystem(*GetWorld());
+
+	FS->SpawnEntity_Builder(Transform, MassProjectileInfo->Fragments, MassProjectileInfo->SharedFragments, MassProjectileInfo->ConstSharedFragments, MassProjectileInfo->Tags);
 }
 
 const FWeaponGunActorInfo& AWeaponGunActor::GetWeaponGunActorInfo()

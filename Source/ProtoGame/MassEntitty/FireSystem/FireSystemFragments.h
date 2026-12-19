@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "MassEntityTypes.h"
+#include "Mass/EntityFragments.h"
 
 #include "FireSystemFragments.generated.h" 
 
@@ -14,13 +15,13 @@
 //};
 
 USTRUCT()
-struct FBalisticVelocityFragment : public FMassFragment
+struct FBallisticVelocityFragment : public FMassFragment
 {
     GENERATED_BODY()
 
-    FBalisticVelocityFragment() = default;
+    FBallisticVelocityFragment() = default;
 
-    FBalisticVelocityFragment(FVector vec) : Velocity(vec)
+    FBallisticVelocityFragment(FVector vec) : Velocity(vec)
     {}
 
     //UPROPERTY()
@@ -34,13 +35,16 @@ struct FBallisticParametersFragment_ConstShared : public FMassConstSharedFragmen
 
     FBallisticParametersFragment_ConstShared() = default;
 
-    FBallisticParametersFragment_ConstShared(float DragCoefficient) :DragCoefficient(DragCoefficient)
+    FBallisticParametersFragment_ConstShared(float DragCoefficient) : DragCoefficient(DragCoefficient)
     {
     }
 
+    UPROPERTY(EditAnywhere)
+    float InitialVelocity = 1000.0f;
+
     //Unified drag coefficient
-    UPROPERTY()
-    float DragCoefficient = 0.0003f;
+    UPROPERTY(EditAnywhere)
+    float DragCoefficient = 0.0f;
 };
 
 
@@ -56,9 +60,11 @@ struct FBallisticVisualFragment : public FMassFragment
     {}
 
     //Whether to write to NDC at all
+    UPROPERTY(EditAnywhere)
     bool WriteNDC = true; 
 
     //Whether it shows visual spectrum tracer
+    UPROPERTY(EditAnywhere)
     bool VisualTracer = true;
 };
 
@@ -74,6 +80,7 @@ struct FBallisticVisualFragment_ConstShared : public FMassConstSharedFragment
     {
     }
 
+    UPROPERTY(EditAnywhere)
     FLinearColor TracerColor;
 };
 

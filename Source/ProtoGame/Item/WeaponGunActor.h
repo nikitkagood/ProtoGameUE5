@@ -21,7 +21,7 @@ class PROTOGAME_API AWeaponGunActor : public AWeaponBaseActor
 	GENERATED_BODY()
 
 public:
-	AWeaponGunActor();
+	//AWeaponGunActor();
 
 	virtual void Attack() override { Fire(); };
 

@@ -63,7 +63,7 @@ void UBallisticProcessor::ConfigureQueries(const TSharedRef<FMassEntityManager>&
     //BallisticQuery.AddSharedRequirement<FBallisticSharedFragment>(EMassFragmentAccess::ReadOnly);
 
     BallisticQuery.AddRequirement<FTransformFragment>(EMassFragmentAccess::ReadWrite);
-    BallisticQuery.AddRequirement<FBalisticVelocityFragment>(EMassFragmentAccess::ReadWrite);
+    BallisticQuery.AddRequirement<FBallisticVelocityFragment>(EMassFragmentAccess::ReadWrite);
     BallisticQuery.AddConstSharedRequirement<FBallisticParametersFragment_ConstShared>(EMassFragmentPresence::All);
 
 }
@@ -98,7 +98,7 @@ void UBallisticProcessor::Execute(FMassEntityManager& EntityManager, FMassExecut
             }
 
             TArrayView<FTransformFragment> TransformList = ChunkContext.GetMutableFragmentView<FTransformFragment>();
-            TArrayView<FBalisticVelocityFragment> VelocityList = ChunkContext.GetMutableFragmentView<FBalisticVelocityFragment>();
+            TArrayView<FBallisticVelocityFragment> VelocityList = ChunkContext.GetMutableFragmentView<FBallisticVelocityFragment>();
             const auto& BallisticParameters = ChunkContext.GetConstSharedFragment<FBallisticParametersFragment_ConstShared>();
 
             for (int32 i = 0; i < NumEntities; ++i)

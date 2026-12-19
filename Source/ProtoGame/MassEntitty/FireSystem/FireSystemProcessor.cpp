@@ -49,7 +49,7 @@ void UFireSystemProcessor::ConfigureQueries(const TSharedRef<FMassEntityManager>
     //WeaponQuery.AddTagRequirement<FMEFireTag>(EMassFragmentPresence::All);
 
     Query.AddRequirement<FTransformFragment>(EMassFragmentAccess::ReadWrite);
-    Query.AddRequirement<FBalisticVelocityFragment>(EMassFragmentAccess::ReadWrite);
+    Query.AddRequirement<FBallisticVelocityFragment>(EMassFragmentAccess::ReadWrite);
 
     Query.AddRequirement<FBallisticVisualFragment>(EMassFragmentAccess::ReadWrite);
     Query.AddConstSharedRequirement<FBallisticVisualFragment_ConstShared>(EMassFragmentPresence::All);
@@ -98,7 +98,7 @@ void UFireSystemProcessor::WriteToNDC(UWorld* World, UNiagaraDataChannel* Projec
     check(ProjectileStateChannel->GetAsset());
 
     TConstArrayView<FTransformFragment> TransformList = LocalContext.GetFragmentView<FTransformFragment>();
-    TConstArrayView<FBalisticVelocityFragment> VelocityList = LocalContext.GetFragmentView<FBalisticVelocityFragment>();
+    TConstArrayView<FBallisticVelocityFragment> VelocityList = LocalContext.GetFragmentView<FBallisticVelocityFragment>();
     TArrayView<FBallisticVisualFragment> VisualList = LocalContext.GetMutableFragmentView<FBallisticVisualFragment>();
     const auto& VisualShared = LocalContext.GetConstSharedFragment<FBallisticVisualFragment_ConstShared>();
 
@@ -155,7 +155,7 @@ void UFireSystemProcessor::WriteToNDC(UWorld* World, UNiagaraDataChannel* Projec
 //    check(ProjectileStateChannel->GetAsset());
 //
 //    TConstArrayView<FTransformFragment> TransformList = LocalContext.GetFragmentView<FTransformFragment>();
-//    TConstArrayView<FBalisticVelocityFragment> VelocityList = LocalContext.GetFragmentView<FBalisticVelocityFragment>();
+//    TConstArrayView<FBallisticVelocityFragment> VelocityList = LocalContext.GetFragmentView<FBallisticVelocityFragment>();
 //    TArrayView<FBallisticVisualFragment> VisualList = LocalContext.GetMutableFragmentView<FBallisticVisualFragment>();
 //
 //    check(TransformList.Num() == NumEntities);

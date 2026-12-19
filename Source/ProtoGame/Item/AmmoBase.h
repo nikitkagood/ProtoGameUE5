@@ -13,7 +13,7 @@ class PROTOGAME_API UAmmoBase : public UItemBase
 {
 	GENERATED_BODY()
 private:
-	using DataTableType = FAmmoTable;
+	using DataTableType = FMassAmmoTable;
 public:
 	UAmmoBase() = default;
 
@@ -21,17 +21,20 @@ public:
 
 	virtual FItemThumbnailInfo GetItemThumbnailInfoFromDT() override;
 
-	UFUNCTION(BlueprintCallable)
-	FGameplayTag GetCaliber() const { return ammo_info.Caliber; };
+	//UFUNCTION(BlueprintCallable)
+	//FGameplayTag GetCaliber() const { return ammo_info.Caliber; };
 
 	//UFUNCTION(BlueprintCallable)
 	//TSubclassOf<AProjectile> GetProjectileClass() const { return ammo_info.projectile_class; };
 
 	//UAmmoBase* StackGet(int32 amount, UObject* new_outer);
 
-	UFUNCTION(BlueprintCallable)
-	const FAmmoInfo& GetAmmoInfo() const { return ammo_info; };
+	//Note: could be a bottleneck for FireSystem
+	const FMassProjectileInfo* GetMassProjectileInfoPtrFromDT() const;
 
-private:
-	FAmmoInfo ammo_info;
+	UFUNCTION(BlueprintCallable)
+	FMassProjectileInfo GetMassProjectileInfoFromDT(bool& OutIsValid) const;
+
+protected:
+	FDataTableRowHandle CachedDataTableHandle;
 };

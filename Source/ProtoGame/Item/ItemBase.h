@@ -53,9 +53,18 @@ public:
 
 	virtual void PostInitProperties() override;
 
+	virtual void PostDuplicate(EDuplicateMode::Type DuplicateMode) override;
+
 	//IMPORTANT: To be overriden in child classes: 
 
+	//Initializes fields from DataTable
+	//Override is generally mandatory (if fields are changed)
+	//Has to set IsInitialized
+	//UItemBase::Initialize (Super::) may be used, with caution
 	virtual bool Initialize(FDataTableRowHandle handle);
+
+	UFUNCTION(BlueprintCallable, BlueprintPure)
+	bool IsInitialized() { return bIsInitialized; };
 
 	//TODO: it's not really used yet
 	//Initialize from FInstancedStruct
@@ -78,6 +87,8 @@ protected:
 	FItemThumbnailInfo GetItemThumbnailInfoFromDT_Impl();
 
 	void SetCurrentStackSize(int32 new_size);
+
+	inline void SetInitialized() { bIsInitialized = true; };
 
 public:
 	UFUNCTION(BlueprintCallable)
@@ -226,8 +237,11 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, meta = (AllowPrivateAccess = true))
 	bool bRotated;
 private:
+	UPROPERTY(VisibleAnywhere)
+	bool bIsInitialized = false;
+
 	//Unique ID for each item instance
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, NoClear, meta = (AllowPrivateAccess = true))
+	UPROPERTY(VisibleAnywhere, NoClear)
 	FItemGuid item_guid;
 
 	//position in grid inventory
@@ -251,7 +265,7 @@ inline ItemType* UItemBase::StaticCreateObject(UObject* outer, TSubclassOf<UItem
 		}
 		if(item_object->Initialize(dt_item_properties) == false)
 		{
-			UE_LOG(LogTemp, Fatal, TEXT("Failed to set item properties. Maybe there is something wrong with the data table."));
+			UE_LOG(LogTemp, Fatal, TEXT("Failed to initalize item properties. There is something wrong with Initalize() or with the data table."));
 			return nullptr;
 		}
 		item_object->SetItemActorClass(outer->GetClass()); //what ItemActor to spawn when ItemBase is dropped to world
@@ -268,6 +282,7 @@ inline ItemType* UItemBase::StaticCreateObject(UObject* outer, TSubclassOf<UItem
 	return item_object;
 }
 
+//Get DataTableType from DT from ItemActorClass CDO
 template<typename DataTableType>
 inline FItemThumbnailInfo UItemBase::GetItemThumbnailInfoFromDT_Impl()
 {

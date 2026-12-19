@@ -4,40 +4,102 @@
 #include "MassEntitySubsystem.h"
 #include "MassCommandBuffer.h"
 #include "Engine/World.h"
+#include "MassEntityBuilder.h"
 
 #include "NiagaraDataChannelAccessor.h"
 #include "NiagaraDataChannelAsset.h"
-
-//UFireSystemSubsystem* UFireSystemSubsystem::Instance = nullptr; 
 
 UFireSystemSubsystem* UFireSystemSubsystem::GetSubsystem(const UWorld& World)
 {
     return UWorld::GetSubsystem<UFireSystemSubsystem>(&World);
 }
 
-void UFireSystemSubsystem::SpawnEntity(const FTransform& transform, UAmmoBase* Ammo) const
+//void UFireSystemSubsystem::SpawnEntity(FTransformFragment&& Transform, float Velocity, FBallisticVisualFragment&& BallisticVisual,
+//    FBallisticParametersFragment_ConstShared&& SharedBallisticData, FBallisticVisualFragment_ConstShared&& SharedVisual) const
+//{
+//    auto& SharedBallisticParameters = CachedEntityManager->GetOrCreateConstSharedFragment<FBallisticParametersFragment_ConstShared>(SharedBallisticData.DragCoefficient);
+//    auto& SharedVisualParameter = CachedEntityManager->GetOrCreateConstSharedFragment<FBallisticVisualFragment_ConstShared>(FLinearColor{0, 0, 1});
+//
+//    FMassArchetypeSharedFragmentValues SharedValues;
+//    SharedValues.Add(SharedBallisticParameters);
+//    SharedValues.Add(SharedVisualParameter);
+//
+//    FMassEntityHandle Entity = CachedEntityManager->ReserveEntity();
+//
+//    CachedEntityManager->Defer().PushCommand<FMassCommandBuildEntityWithSharedFragments>(Entity, MoveTemp(SharedValues), 
+//        Transform, FBallisticVelocityFragment(Transform.GetTransform().GetRotation().GetForwardVector() * Velocity), BallisticVisual);
+//
+//}
+
+//void UFireSystemSubsystem::SpawnEntityUniversal(TConstArrayView<FInstancedStruct> FragmentsView,
+//    const FMassArchetypeSharedFragmentValues& SharedValues, TArray<TInstancedStruct<FMassTag>> Tags) const
+//{
+//    FMassEntityHandle Entity = CachedEntityManager->ReserveEntity();
+//
+//    //CachedEntityManager->BuildEntity(Entity, )
+//
+//    CachedEntityManager->Defer().PushCommand<FMassDeferredCreateCommand>(
+//        [Entity, FragmentsView, SharedValues] (FMassEntityManager& EntityManager) mutable
+//        {
+//            EntityManager.BuildEntity(Entity, FragmentsView, SharedValues);
+//        }
+//    );
+//
+//}
+
+//void UFireSystemSubsystem::SpawnEntity_Command(const FTransform& Transform, float Velocity) const
+//{
+//    FBallisticVelocityFragment VelocityFragment = Transform.GetRotation().GetForwardVector() * Velocity;
+//
+//    //auto VisualFragment = FBallisticVisualFragment(true, true);
+//
+//    auto& SharedBallisticParameters = CachedEntityManager->GetOrCreateConstSharedFragment<FBallisticParametersFragment_ConstShared>(0.0003f);
+//    auto& SharedVisualParameter = CachedEntityManager->GetOrCreateConstSharedFragment<FBallisticVisualFragment_ConstShared>(FLinearColor{ 0, 0, 1 });
+//
+//    FMassArchetypeSharedFragmentValues SharedValues;
+//    SharedValues.Add(SharedBallisticParameters);
+//    SharedValues.Add(SharedVisualParameter);
+//
+//    FMassEntityHandle Entity = CachedEntityManager->ReserveEntity();
+//
+//    //CachedEntityManager->Defer().PushCommand<FMassCommandBuildEntityWithSharedFragments>(Entity, MoveTemp(SharedValues), FTransformFragment(Transform), VelocityFragment, VisualFragment);
+//}
+
+void UFireSystemSubsystem::SpawnEntity_Builder(const FTransform& Transform, TArray<FInstancedStruct> Fragments, TArray<FInstancedStruct> SharedFragments, TArray<FInstancedStruct> ConstSharedFragments, TArray<FInstancedStruct> Tags)
 {
-    FTransformFragment TransformFragment = transform;
+    UE::Mass::FEntityBuilder Builder(*CachedEntityManager);
+    
+    float InitialVelocity = 0;
 
-    const int32 MUZZLE_VELOCITY_PLACEHOLDER = 1000;
+    for (const FInstancedStruct& Fragment : ConstSharedFragments)
+    {
+        Builder.Add(Fragment);
 
-    FBalisticVelocityFragment VelocityFragment = transform.GetRotation().GetForwardVector() * MUZZLE_VELOCITY_PLACEHOLDER;
+        if (const FBallisticParametersFragment_ConstShared* BallisticParam = Fragment.GetPtr<FBallisticParametersFragment_ConstShared>())
+        {
+            InitialVelocity = BallisticParam->InitialVelocity;
+        }
+    }
 
-    auto VisualFragment = FBallisticVisualFragment(true, true);
+    for (const FInstancedStruct& Fragment : SharedFragments)
+    {
+        Builder.Add(Fragment);
+    }
 
-    auto& SharedBallisticParameters = CachedEntityManager->GetOrCreateConstSharedFragment<FBallisticParametersFragment_ConstShared>();
-    auto& SharedVisual = CachedEntityManager->GetOrCreateConstSharedFragment<FBallisticVisualFragment_ConstShared>(FLinearColor{0, 0, 1});
+    Builder.Add(FInstancedStruct::Make<FTransformFragment>(Transform));
+    Builder.Add(FInstancedStruct::Make<FBallisticVelocityFragment>(Transform.GetRotation().GetForwardVector() * InitialVelocity));
 
-    FMassArchetypeSharedFragmentValues SharedValues;
-    SharedValues.Add(SharedBallisticParameters);
-    SharedValues.Add(SharedVisual);
+    for (const FInstancedStruct& Fragment : Fragments)
+    {
+        Builder.Add(Fragment);
+    }
 
-    FMassEntityHandle Entity = CachedEntityManager->ReserveEntity();
+    for (const FInstancedStruct& Tag : Tags)
+    {
+        Builder.Add(Tag.GetScriptStruct());
+    }
 
-    //Context.Defer().PushCommand<FMassCommandBuildEntity>(Entity, FMyFragmentA(42), FMyTag())
-
-    CachedEntityManager->Defer().PushCommand<FMassCommandBuildEntityWithSharedFragments>(Entity, MoveTemp(SharedValues), TransformFragment, VelocityFragment, VisualFragment);
-
+    FMassEntityHandle Entity = Builder.Commit();
 }
 
 void UFireSystemSubsystem::Initialize(FSubsystemCollectionBase& Collection)

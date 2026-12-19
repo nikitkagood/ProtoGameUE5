@@ -21,25 +21,43 @@ void UItemBase::PostInitProperties()
 {
 	Super::PostInitProperties();
 
-	if (!item_guid.guid.IsValid())
+	if (HasAnyFlags(RF_ClassDefaultObject | RF_ArchetypeObject))
 	{
-		item_guid = CreateItemGuid();
+		return;
 	}
+
+	item_guid = CreateItemGuid();
+}
+
+void UItemBase::PostDuplicate(EDuplicateMode::Type DuplicateMode)
+{
+	Super::PostDuplicate(DuplicateMode);
+
+	//Create new guid
+	item_guid = CreateItemGuid();
 }
 
 bool UItemBase::Initialize(FDataTableRowHandle handle)
 { 
-	auto* ptr_row = handle.GetRow<DataTableType>("UItemBase::Initialize");
+	if (IsInitialized())
+	{
+		checkf(false, TEXT("Double initalization isn't allowed"))
+		return false;
+	}
+	
+	auto* ptr_row = handle.GetRow<DataTableType>(__FUNCTION__);
 
 	if(ptr_row != nullptr)
 	{
 		inventory_item_info = ptr_row->inventory_item_info;
+
+		SetInitialized();
 		return true;
 	}
-	else 
-	{
-		//return InitializeFromInstancedStruct(handle);
-	}
+	//else 
+	//{
+	//	//return InitializeFromInstancedStruct(handle);
+	//}
 
 	return false;
 }
